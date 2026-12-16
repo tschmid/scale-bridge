@@ -71,4 +71,8 @@ When resistance is missing or outside 150–1200 Ω, or a calculation cannot be 
 
 Run [the offline tests](tests/README.md) before flashing. The firmware lives in [main](main). The Bluetooth client handles notifications and commands, the queue stores encrypted readings, and the Garmin client checks account identity before each upload. The dashboard and portal are served entirely from the board.
 
+## License
+
+Scale Bridge is available under the [MIT License](LICENSE).
+
 Protocol, calculation and FIT references include [renpho-escs20m](https://pypi.org/project/renpho-escs20m/0.8.0/) and [python-garminconnect](https://github.com/cyberjunky/python-garminconnect). Their [RENPHO library license](LICENSE-renpho) and [Garmin library license](LICENSE-garminconnect) are included.
