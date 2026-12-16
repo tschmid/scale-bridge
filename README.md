@@ -1,5 +1,7 @@
 # Scale Bridge
 
+> Scale Bridge was **100% vibe coded**.
+
 Send weigh-ins from a RENPHO Elis 1 **ES-CS20M** to Garmin Connect using one ESP32-S3. The board connects to the scale over Bluetooth, picks a household profile by weight, and uploads over Wi-Fi. A local HTTPS dashboard handles setup, account linking and review. After setup the board needs only power and network access.
 
 ```text
