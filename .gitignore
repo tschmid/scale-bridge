@@ -1,0 +1,36 @@
+# ESP-IDF output and local environments
+/build*/
+/managed_components/
+sdkconfig
+sdkconfig.old
+.venv/
+__pycache__/
+.DS_Store
+.env
+.vscode/
+
+# Never commit per-device configuration, sessions, builds or setup material
+private/
+device.h
+*.pem
+*.key
+*.crt
+*.der
+*.p12
+*.bin
+*.sbu
+*.elf
+*.map
+*.db*
+*.sqlite*
+*.log
+*.zip
+*Setup*.png
+*setup*.png
+*Setup*.txt
+*setup*.txt
+settings.json
+secrets.*
+
+node_modules/
+.ruff_cache/
