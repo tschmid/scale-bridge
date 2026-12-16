@@ -1,0 +1,6 @@
+# Name,Type,SubType,Offset,Size
+nvs,data,nvs,0x9000,0x67000
+otadata,data,ota,0x70000,0x2000
+phy_init,data,phy,0x72000,0x1000
+ota_0,app,ota_0,0x80000,0x600000
+ota_1,app,ota_1,0x680000,0x600000

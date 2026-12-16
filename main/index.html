@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scale Bridge · Standalone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f2;color:#14352e;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:white;border-bottom:1px solid #d8e2da}.wrap{max-width:980px;margin:auto;padding:22px}.row,nav,.actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.row{justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:750;letter-spacing:-.6px}
+svg{width:36px}button,select,input{font:inherit;color:inherit;border-radius:10px;padding:10px 14px;max-width:100%}
+button{background:#115849;border:0;color:white;cursor:pointer;font-weight:600;font-size:14px}
+button.mute,nav button{background:#e8efe9;color:#1b5648}nav button{background:transparent}nav .current{background:#d3e5dc}button:hover{filter:brightness(.93)}button:disabled{opacity:.5}
+input,select{border:1px solid #bacac3;background:#fff;width:100%;margin-top:4px}label{display:block;font-size:14px;font-weight:550}
+.card,.hero{background:#fff;padding:24px;border:1px solid #dbe4df;border-radius:20px;margin:18px 0}
+.hero{background:#104f43;color:white;background-image:radial-gradient(ellipse at bottom right,#207665,transparent 58%);padding:30px}
+.hero small,.hero p{color:#dbede3}.hero strong{display:block;font-size:46px;letter-spacing:-2px;font-weight:550}
+.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.7px;font-weight:700;color:#498071}
+.hero .eyebrow{color:#c8f0a5}h1,h2,h3{line-height:1.2;letter-spacing:-.5px;margin:14px 0}h1{font-size:30px}h2{font-size:21px}p,small{color:#58716a}small{display:block;font-size:13px}
+.auth{max-width:435px;margin:8vh auto;padding:32px}.auth label{margin:16px 0}.auth button{width:100%;margin:5px 0}
+.flex{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.flex>*{margin-bottom:0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.pill{font-size:12px;background:#ebf3e3;color:#24563b;font-weight:650;border-radius:50px;padding:6px 12px}
+.attention,#msg:not(:empty){background:#fff1d5;color:#7a4919}#msg:not(:empty){position:sticky;top:10px;z-index:1;padding:14px;border-radius:12px}
+.item{padding:16px 0;border-top:1px solid #e8eeea}.item strong{font-size:17px}.actions,details{margin-top:12px}.actions select{width:auto;max-width:100%}
+summary{cursor:pointer;font-weight:600;color:#236757}.bad{color:#97352c!important}.warn{color:#8d5412}form{margin:0}
+@media(max-width:720px){.wrap{padding:14px}.flex{display:block}.card,.hero{padding:20px}.row{gap:9px}nav{order:3;width:100%;gap:2px}nav button{padding:9px}.grid{gap:10px}.auth{margin-top:4vh}.item b{font-size:14px}}
+</style></head>
+<body><header><div class="wrap row"><div class="brand"><svg viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#115849"/><path d="M8 26a12 12 0 0 1 24 0M20 25l6-9" stroke="#c7ed9b" stroke-width="2.6" stroke-linecap="round"/><circle cx="20" cy="25" r="2" fill="white"/></svg>Scale Bridge</div><nav></nav><div id="out"></div></div></header>
+<main class="wrap"><div id="msg" role="status"></div><div id="app"><p>Connecting to your receiver…</p></div></main>
+<script>
+const $=x=>document.querySelector(x),esc=x=>String(x??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+let state={},tab='Home',busy=false,editing=false;
+const button=(name,op,id=-1,cl='mute')=>'<button type="button" class="'+cl+'" data-op="'+op+'" data-id="'+id+'">'+name+'</button>';
+const input=(label,name,type='text',val='',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(val)+'" required '+attrs+'></label>';
+const note=s=>$('#msg').textContent=s;
+const unit=()=>state.lb?'lb':'kg',weight=n=>(n*(state.lb?1/.45359237:1)).toFixed(2)+' '+unit();
+function sign(s){
+ let setup=s.mode=='setup',mfa=s.mode=='mfa',link=s.mode=='garmin'||mfa;
+ return '<section class="card auth"><div class="eyebrow">Standalone · '+(link?'Garmin Connect':'Local admin')+'</div><h1>'+
+ (mfa?'Verify your account':link?'Link '+esc(s.name):setup?'Set up Scale Bridge':'Welcome back')+'</h1><p>'+
+ (mfa?'Enter the code Garmin sent you within five minutes.':link?'Use your own account. This board sends your credentials directly to Garmin through an unofficial integration. Only the renewable session is saved. It may allow broader account access.':setup?'Use the first sign-in code from Setup.txt and choose an administrator password.':'Sign in to manage your household and readings.')+'</p>'+
+ '<form data-op="'+(link?'garmin':'login')+'">'+(setup||mfa?input(mfa?'Verification code':'First sign-in code','code','text','','autocomplete="one-time-code"'):'')+
+ (link&&!mfa?input('Garmin email','email','email','','autocomplete="username"'):'')+
+ (!mfa?input(link?'Garmin password':'Administrator password','password','password','',setup?'minlength="12" maxlength="160" placeholder="At least 12 characters" autocomplete="new-password"':'autocomplete="current-password"'):'')+
+ '<button>'+(mfa?'Verify':link?'Link account':setup?'Create administrator':'Sign in')+'</button></form>'+(link?button('Cancel','logout'):'')+'</section>'
+}
+function profile(p={}){
+ const lb=state.lb,r=(x,k)=>x?Number((x*k).toFixed(2)):'';
+ const val=(label,key,n)=>input(label,key,'number',n,'min="0.01" step="0.01"');
+ return '<form data-op="profile" data-id="'+(p.id??-1)+'"><div class="grid">'+input('Name','name','text',p.name,'maxlength="40"')+input('Birth date','dob','date',p.dob)+
+ val('Height ('+(lb?'in':'cm')+')','height',r(p.height,lb?1/2.54:1))+'<label>Sex for calculation<select name="sex" required><option value="">Choose</option>'+['Female','Male'].map(x=>'<option '+(x==p.sex?'selected':'')+'>'+x+'</option>').join('')+'</select></label>'+
+ val('Minimum ('+unit()+')','low',r(p.low,lb?1/.45359237:1))+val('Maximum ('+unit()+')','high',r(p.high,lb?1/.45359237:1))+'</div><div class="actions"><button>Save profile</button></div></form>';
+}
+function person(p){
+ return '<div class="item"><div class="row"><div><strong>'+esc(p.name)+'</strong><small>'+weight(p.low)+' – '+weight(p.high)+'</small></div><span class="pill '+(p.linked?'':'attention')+'">'+(!p.active?'Paused':p.linked?'Linked':'Not linked')+'</span></div><div class="actions">'+button(p.linked?'Reconnect':'Link Garmin','link',p.id,'')+button(p.active?'Pause':'Resume','pause',p.id)+(p.linked?button('Unlink','unlink',p.id):'')+'</div><details><summary>Edit profile</summary>'+profile(p)+'</details></div>'
+}
+function reading(x){
+ let p=state.people.find(p=>p.id==x.pid),review=tab=='Review';
+ let a='<div class="item"><div class="row"><div><strong>'+esc(p?.name||'Unassigned')+'</strong><small>'+new Date(x.ts*1000).toLocaleString()+'</small></div><div><b>'+weight(x.kg)+'</b><small>'+(x.ohms?x.ohms+' Ω':'Weight only')+'</small></div><span class="pill '+([1,4].includes(x.stage)?'attention':'')+'">'+['','Unassigned','Queued','Checking','Check Garmin','Sent'][x.stage]+'</span></div>';
+ if(x.fat)a+='<details><summary>Composition estimates</summary><p>BMI '+x.bmi+' · Body fat '+x.fat+'% · Water '+x.water+'%<br>Skeletal muscle '+weight(x.muscle)+' · Bone '+weight(x.bone)+' · BMR '+x.bmr+' kcal/day</p></details>';
+ if(x.stage==1&&review)a+='<form class="actions" data-op="assign" data-id="'+x.id+'"><select name="person" aria-label="Assign reading" required><option value="">Choose a person</option>'+state.people.filter(p=>p.active).map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('')+'</select><button>Assign</button>'+button('Discard','discard',x.id,'mute bad')+'</form>';
+ if(x.stage==2)a+=button('Move to review','hold',x.id);
+ if(x.stage==4&&review)a+='<p>Check the original time in Garmin before retrying.</p><div class="actions">'+button('Already in Garmin','confirm',x.id)+button('Missing · Retry','retry',x.id)+'</div>';
+ return a+'</div>'
+}
+function render(s){
+ state=s;editing=false;let a=$('#app');$('nav').innerHTML='';$('#out').innerHTML='';
+ if(s.mode!='admin'){a.innerHTML=sign(s);return}
+ let rows=s.rows.sort((a,b)=>b.id-a.id),recent=rows[0],review=rows.filter(x=>[1,4].includes(x.stage));
+ $('nav').innerHTML=['Home','People','Review','History','Device'].map((n,i)=>button(n+(i==2&&review.length?' ('+review.length+')':''),'tab',i,n==tab?'current':'')).join('');
+ $('#out').innerHTML=button('Sign out','logout');
+ let title='<div class="row"><h1>'+tab+'</h1><span class="pill '+(s.live?'':'attention')+'">'+(s.live?'Uploads on':'Uploads paused')+'</span></div>';
+ let home='<div class="flex"><section class="hero"><div class="eyebrow">RENPHO · ESP32-S3</div><strong>'+(recent?weight(recent.kg):'Ready')+'</strong><small>'+(recent?new Date(recent.ts*1000).toLocaleString()+' · '+(recent.ohms?recent.ohms+' Ω':'Weight only'):'Your next weigh-in will appear here.')+'</small></section><section class="card"><h2>'+esc(s.radio)+'</h2><p>'+(s.clock?'Clock synced':'Waiting for network time')+' · '+(s.wifi?'Wi-Fi connected':'Offline')+'</p><p>'+s.people.filter(p=>p.linked).length+' linked accounts · '+review.length+' to review</p><small>'+esc(s.note)+'</small></section></div>';
+ let help,actions;
+ if(!s.armed&&!s.scale){
+    help='Wake the scale, then select its Bluetooth address under Device.';
+    actions=button('Pair a scale','tab',4,'');
+ }else if(!s.armed&&!s.people.length){
+    help='Add a profile in People to match readings by weight.';
+    actions=button('Set up profiles','tab',1,'');
+ }else if(!s.armed){
+    help=s.clock?'Start collecting to save readings on the board. Uploads stay paused until you enable them.':'Waiting for network time before collection can start.';
+    actions=s.clock?button('Start collecting','arm',-1,''):'';
+ }else{
+    const linked=s.people.some(p=>p.active&&p.linked);
+    help=s.live?'Readings with one matching profile are queued automatically. Check Review for the rest.':
+       linked?'Check the queued readings and profile assignments before enabling uploads.':'Link a Garmin account under People to enable uploads.';
+    actions=button('Standby','arm')+(s.live||linked?button(s.live?'Pause uploads':'Enable uploads','live',-1,''):button('Manage profiles','tab',1,''));
+ }
+ let control='<section class="card"><h2>Automatic sync</h2><p>'+help+'</p><div class="actions">'+actions+'</div></section>';
+ let people='<section class="card"><h2>Household</h2><p>Use distinct ranges. A guest in a matching range can be assigned to that person.</p>'+s.people.map(person).join('')+(s.people.length<6?'<details><summary>Add a person</summary>'+profile()+'</details>':'')+'</section>';
+ let device='<section class="card"><h2>Scale</h2><p>Paired address · '+esc(s.scale||'None')+'</p>'+(!s.armed&&!s.candidate?'<p>Wake your scale nearby. Its Bluetooth address will appear here.</p>':'')+'<div class="actions">'+button('Switch to '+(s.lb?'kg':'lb'),'units')+(!s.armed&&s.candidate&&s.candidate!==s.scale?button('Pair '+esc(s.candidate),'pair'):'')+'</div><p>Hold BOOT for six seconds while powered to reset Wi-Fi and return to standby. Accounts and history stay on this board.</p></section><section class="card"><h2>Firmware</h2><p>Choose a signed .sbu update for this device in standby.</p><form data-op="update"><input type="file" name="file" accept=".sbu" required><div class="actions"><button>Install update</button></div></form></section>';
+ let list=tab=='Review'?review:tab=='Home'?rows.slice(0,6):rows;
+ let readings='<section class="card"><h2>'+(tab=='Review'?'Needs attention':tab=='History'?'Saved readings':'Recent readings')+'</h2>'+(list.map(reading).join('')||'<p>No readings here yet.</p>')+'</section>';
+ a.innerHTML=title+(s.fault?'<p class="bad">Storage error. Restart and check the board.</p>':'')+(tab=='People'?people:tab=='Device'?device:tab=='Home'?home+control+readings:readings)
+}
+async function reload(){
+ const r=await fetch('/state',{cache:'no-store'});if(!r.ok)throw Error('Reconnect to the board.');render(await r.json())
+}
+async function act(op,id=-1,values={}){
+ if(busy)return;
+ if(op=='tab'){tab=['Home','People','Review','History','Device'][id];note('');await reload();return}
+ let msg={arm:state.armed?'Pause collection and uploads?':'',live:state.live?'Pause automatic uploads?':'Send queued readings to their linked Garmin accounts and enable automatic uploads?',link:'Sign out as administrator and let the account owner sign in privately?',assign:'Queue this reading for the selected person?',discard:'Discard this unassigned reading?',retry:'Have you checked that this entry is missing from Garmin?',unlink:'Remove the local session for this account?',confirm:'Confirm you found this entry in Garmin?',pair:'Change the paired scale?',update:'Install this signed update and restart?'};
+ if(msg[op]&&!confirm(msg[op]))return;
+ busy=true;note(op=='garmin'?'Contacting Garmin securely…':'Working…');
+ try{
+ let data={op,id,...values};
+ if(op=='profile'){const lb=state.lb;data.height=+values.height*(lb?2.54:1);for(let k of ['low','high'])data[k]=+values[k]*(lb?.45359237:1)}
+ if(op=='pair')data.address=state.candidate;
+ if(op=='live'||op=='arm')data.value=+(op=='live'?!state.live:!state.armed);
+ if(op=='assign')data.id=+values.person;
+ data.row=id;
+ let ota=op=='update';
+ let r=await fetch(ota?'/update':'/action',{method:'POST',headers:{'Content-Type':ota?'application/octet-stream':'application/json','X-Bridge':'1'},body:ota?values.file:JSON.stringify(data)});
+ let x=await r.json();
+ if(!r.ok){if(op=='garmin'||op=='login'||x.error.includes('expired'))await reload();throw Error(x.error)}
+ if(ota){note('Restarting…');setTimeout(()=>location.reload(),14000);return}
+ if(op=='logout'||op=='login')tab='Home';
+ await reload();note(x.linked?'Garmin linked. Sign in as administrator to continue.':'');
+ }catch(e){note(e.message)}finally{busy=false}
+}
+document.addEventListener('submit',e=>{e.preventDefault();let f=e.target;let v=Object.fromEntries(new FormData(f));if(['garmin','login'].includes(f.dataset.op))f.reset();act(f.dataset.op,Number(f.dataset.id??-1),v)});
+document.addEventListener('input',()=>editing=true);
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-op]');if(b)act(b.dataset.op,+b.dataset.id)});
+reload().catch(e=>note(e.message));
+setInterval(()=>{if(!busy&&!editing&&!document.hidden&&state.mode=='admin'&&!$('details[open]')&&!$('form:focus-within'))reload().catch(()=>note('Reconnecting…'))},8000)
+</script></body></html>

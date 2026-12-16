@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Connect to Wi-Fi · Scale Bridge</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f7f4;color:#123933;font:16px/1.45 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:28px 18px 36px}
+header,.bar,.network,.key{display:flex;align-items:center;gap:10px}
+header{font-size:14px;font-weight:700}header svg{width:32px;height:32px}
+h1{font-size:29px;line-height:1.2;letter-spacing:-1px;margin:24px 0 6px}
+p{margin:0 0 16px;color:#44625c}button,input{font:inherit;color:inherit}
+button{background:none;border:0;border-radius:10px;padding:10px;color:#106454;font-weight:650;cursor:pointer}
+button:disabled{cursor:default;opacity:.58}button:focus-visible,input:focus-visible{outline:3px solid #378b78;outline-offset:-3px}
+.bar{justify-content:space-between;font-size:14px}.bar button{margin-right:-8px}
+#list,.key,input{border:1px solid #cdded7;background:white;border-radius:14px}
+#list{max-height:244px;overflow:auto;overscroll-behavior:contain}
+#list:empty,[hidden]{display:none!important}
+.network{width:100%;border-radius:0;padding:13px 12px;text-align:left;color:inherit;min-height:50px}
+.network+.network{border-top:1px solid #dfebe5}.network[aria-pressed=true]{background:#ddefe5;color:#095042}
+.name{flex:1;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+small{font-size:13px;font-weight:500;color:#496960}.bars{display:flex;align-items:end;gap:2px;height:16px}
+.bars i{width:4px;background:#d5e1dc;border-radius:2px}.bars i.on{background:#166852}
+#other{padding-left:0;font-size:14px;min-height:46px}label{display:block;font-size:14px;font-weight:650;margin:3px 0 6px}
+input{width:100%;min-width:0;padding:12px}.key{gap:0}.key input{border:0;background:transparent}
+#show{font-size:14px;padding:12px}#manual{margin-bottom:14px}
+#connect{width:100%;background:#105949;color:white;border-radius:13px;padding:14px;margin-top:18px}
+#status,#note{font-size:14px;margin:8px 0}#note{color:#993d20}#status:empty,#note:empty{display:none}
+#saved{margin-top:18px;background:#ddefe5;border-radius:14px;padding:16px;overflow-wrap:anywhere}
+</style></head>
+<body><main>
+<header><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#105949"/><path d="M7 24a11 11 0 0 1 22 0m-11 0 5-9" fill="none" stroke="#dbf098" stroke-width="2.5" stroke-linecap="round"/><circle cx="18" cy="24" r="2" fill="#dbf098"/></svg>Scale Bridge</header>
+<h1>Connect to Wi-Fi</h1>
+<p id="intro">Choose a 2.4 GHz home network for your scale receiver.</p>
+<form method="post" action="/wifi" autocomplete="off">
+<div class="bar"><strong>Nearby networks</strong><button type="button" id="refresh">Rescan</button></div>
+<div id="list" role="group" aria-label="Nearby networks"></div>
+<p id="status" role="status">Scanning for networks…</p>
+<button type="button" id="other" aria-expanded="false" aria-controls="manual">Enter a network name manually</button>
+<div id="manual" hidden><label for="ssid">Network name</label>
+<input id="ssid" name="ssid" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="32" disabled></div>
+<label for="key">Wi-Fi password</label>
+<div class="key"><input id="key" name="key" type="password" required minlength="8" maxlength="63" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+<button type="button" id="show" aria-controls="key">Show</button></div>
+<button id="connect" disabled>Save &amp; connect</button><p id="note" role="alert"></p>
+</form>
+<div id="saved" role="status" hidden>Saved. Rejoin your home Wi-Fi and open <strong>https://scale-standalone.local</strong> in a browser in about a minute. If the setup network reappears, check the Wi-Fi password.</div>
+<noscript>Enable JavaScript or open http://192.168.4.1 in your browser.</noscript>
+<script>
+const el=id=>document.getElementById(id);
+const list=el('list'), form=document.querySelector('form'), key=el('key'), ssid=el('ssid');
+let selected='',manual=false,saving=false;
+function update(){
+  el('connect').disabled=saving||!(manual?ssid.value:selected)||key.value.length<8;
+  for(const row of list.children)row.setAttribute('aria-pressed',String(!manual&&row.value===selected));
+}
+function choose(name){
+  if(name!==selected||manual)key.value='';
+  selected=name;manual=false;ssid.disabled=true;ssid.required=false;
+  el('manual').hidden=true;el('other').setAttribute('aria-expanded','false');
+  el('other').textContent='Enter a network name manually';
+  el('note').textContent='';update();
+}
+el('other').onclick=()=>{
+  if(manual){choose('');return}
+  selected='';key.value='';manual=true;ssid.disabled=false;ssid.required=true;
+  el('manual').hidden=false;el('other').setAttribute('aria-expanded','true');
+  el('other').textContent='Choose from the list';el('note').textContent='';update();ssid.focus();
+};
+el('show').onclick=()=>{
+  key.type=key.type==='password'?'text':'password';
+  el('show').textContent=key.type==='password'?'Show':'Hide';
+};
+form.oninput=update;
+function render(networks){
+  list.textContent='';
+  let usable=0;
+  for(const ap of networks){
+    const row=document.createElement('button'),bars=document.createElement('span');
+    const name=document.createElement('span'),label=document.createElement('small');
+    row.type='button';row.className='network';row.value=ap.ssid;
+    row.disabled=!ap.supported;if(ap.supported)usable++;
+    name.className='name';name.textContent=ap.ssid;
+    const strength=ap.rssi>=-60?3:ap.rssi>=-75?2:1;
+    bars.className='bars';bars.setAttribute('aria-hidden','true');
+    for(let i=1;i<=3;i++){const bar=document.createElement('i');bar.style.height=(i*5)+'px';if(i<=strength)bar.className='on';bars.appendChild(bar)}
+    label.textContent=ap.supported?['','Weak','Good','Strong'][strength]:'Unsupported';
+    row.append(bars,name,label);row.onclick=()=>choose(ap.ssid);
+    list.appendChild(row);
+  }
+  if(selected&&!networks.some(n=>n.supported&&n.ssid===selected))choose('');
+  update();
+  el('status').textContent=!usable?'No compatible networks found. Rescan or enter a name below.':
+    usable<networks.length?'Use a WPA2 or WPA3 personal network.':'';
+}
+async function scan(){
+  el('refresh').disabled=true;el('status').textContent='Scanning for networks…';
+  try{
+    for(let i=0;i<20;i++){
+      const res=await fetch(i?'/networks':'/scan',i?{cache:'no-store'}:{method:'POST',headers:{'X-Bridge':'1'}});
+      if(!res.ok)throw Error();
+      const state=await res.json();
+      if(!state.scanning){
+        if(state.failed)throw Error();
+        if(!saving)render(state.networks);
+        return;
+      }
+      await new Promise(resolve=>setTimeout(resolve,550));
+    }
+    throw Error();
+  }catch{el('status').textContent='Scan unavailable. Rescan or enter the network name manually.'}
+  finally{el('refresh').disabled=false}
+}
+el('refresh').onclick=scan;
+form.onsubmit=async e=>{
+  e.preventDefault();if(el('connect').disabled)return;
+  const name=manual?ssid.value:selected;
+  saving=true;update();el('note').textContent='';
+  try{
+    const res=await fetch('/wifi',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ssid:name,key:key.value})});
+    if(!res.ok)throw Error();
+    form.reset();form.hidden=true;el('intro').hidden=true;el('saved').hidden=false;
+  }catch{el('note').textContent='Could not save. Check the network details and try again.';saving=false;update()}
+};
+scan();
+</script></main></body></html>
